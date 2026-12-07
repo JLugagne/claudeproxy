@@ -113,8 +113,8 @@ The console refetches its data on each event, throttled to one refetch every
 emitted while it was down are lost).
 
 The configuration is never exposed: the providers endpoint reports only
-whether an API key is present, never its value, and there is no settings
-page.
+whether an API key is present and a redacted hint that identifies it (a short
+prefix and suffix), never its value, and there is no settings page.
 
 `/dashboard` is served by the proxy itself and never forwarded upstream;
 every other path reaches the providers untouched.

@@ -87,6 +87,7 @@ export type Provider = {
   baseUrl: string
   auth: string
   keyPresent: boolean
+  keyHint: string
   requests: number
   tokens: number
   avgLatencyMs: number

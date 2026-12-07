@@ -13,12 +13,14 @@ import (
 )
 
 // ProviderInfo is a provider as the console may show it: the API key is
-// reduced to whether one is configured, never to its value.
+// reduced to whether one is configured and a redacted hint, never to its
+// value.
 type ProviderInfo struct {
 	Name       string
 	BaseURL    string
 	Auth       string
 	KeyPresent bool
+	KeyHint    string
 }
 
 // RouteInfo is one configured route.
@@ -460,6 +462,7 @@ type providerDTO struct {
 	BaseURL      string  `json:"baseUrl"`
 	Auth         string  `json:"auth"`
 	KeyPresent   bool    `json:"keyPresent"`
+	KeyHint      string  `json:"keyHint"`
 	Requests     int64   `json:"requests"`
 	Tokens       int64   `json:"tokens"`
 	AvgLatencyMs float64 `json:"avgLatencyMs"`
@@ -730,6 +733,7 @@ func newProvider(info ProviderInfo, stat domain.ProviderStat) providerDTO {
 		BaseURL:      info.BaseURL,
 		Auth:         info.Auth,
 		KeyPresent:   info.KeyPresent,
+		KeyHint:      info.KeyHint,
 		Requests:     stat.Requests,
 		Tokens:       stat.Tokens,
 		AvgLatencyMs: stat.AvgLatencyMs,

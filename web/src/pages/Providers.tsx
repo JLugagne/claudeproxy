@@ -44,9 +44,20 @@ export function Providers({ range }: { range: Range }) {
             </div>
             <div className="field">
               <span className="field-label">Auth</span>
-              <span className="field-value primary">
-                {provider.auth}
-                {provider.auth !== 'passthrough' ? (provider.keyPresent ? ' — key present' : ' — key missing') : ''}
+              <span className="field-value primary">{provider.auth}</span>
+            </div>
+            <div className="field">
+              <span className="field-label">API key</span>
+              <span
+                className={`field-value ${
+                  provider.keyPresent ? 'primary' : provider.auth === 'passthrough' ? 'faint' : 'warning'
+                }`}
+              >
+                {provider.keyPresent
+                  ? provider.keyHint || 'configured'
+                  : provider.auth === 'passthrough'
+                    ? 'client credentials'
+                    : 'missing'}
               </span>
             </div>
             <div className="metrics">

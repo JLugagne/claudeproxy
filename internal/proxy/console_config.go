@@ -2,13 +2,15 @@ package proxy
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/JLugagne/claudeproxy/internal/proxy/config"
 	"github.com/JLugagne/claudeproxy/internal/proxy/inbound/dashboard"
 )
 
 // providerInfos turns the provider configuration into the redacted view the
-// console shows: names and endpoints, never the API keys.
+// console shows: names, endpoints and a hint that identifies each API key
+// without revealing it.
 func providerInfos(providers map[string]config.Provider) []dashboard.ProviderInfo {
 	names := make([]string, 0, len(providers))
 	for name := range providers {
@@ -24,6 +26,7 @@ func providerInfos(providers map[string]config.Provider) []dashboard.ProviderInf
 			BaseURL:    provider.BaseURL,
 			Auth:       provider.Auth,
 			KeyPresent: provider.APIKey != "",
+			KeyHint:    keyHint(provider.APIKey),
 		})
 	}
 	return infos
@@ -41,4 +44,19 @@ func routeInfos(routes []config.Route) []dashboard.RouteInfo {
 		})
 	}
 	return infos
+}
+
+// keyHint identifies a configured API key without revealing it: its first
+// six characters, an ellipsis and its last four. Keys too short for that split
+// to leave most of the value hidden are masked entirely.
+func keyHint(key string) string {
+	if key == "" {
+		return ""
+	}
+	runes := []rune(key)
+	const prefix, suffix = 6, 4
+	if len(runes) < 20 {
+		return strings.Repeat("•", len(runes))
+	}
+	return string(runes[:prefix]) + "…" + string(runes[len(runes)-suffix:])
 }

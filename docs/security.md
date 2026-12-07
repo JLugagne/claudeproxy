@@ -29,7 +29,8 @@ without an authenticating reverse proxy in front of it.
 - Provider keys come from environment variables referenced as `${VAR}` in the
   configuration. Keep them in `.env` (ignored by git) or your environment, not
   in the configuration file.
-- The dashboard reports only whether a provider has a key, never its value.
+- The dashboard reports only whether a provider has a key and a redacted hint
+  (a few leading and trailing characters), never its value.
 - Your Anthropic credentials (OAuth token or API key) are forwarded only to
   providers with `auth: passthrough`, which should be Anthropic alone. Every
   other provider gets them removed and receives the provider's own key.

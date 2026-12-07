@@ -182,7 +182,7 @@ func TestAPIProvidersMergesConfigWithUsage(t *testing.T) {
 		Now:     fixedNow,
 		Providers: []ProviderInfo{
 			{Name: "anthropic", BaseURL: "https://api.anthropic.com", Auth: "passthrough"},
-			{Name: "openrouter", BaseURL: "https://openrouter.ai/api", Auth: "bearer", KeyPresent: true},
+			{Name: "openrouter", BaseURL: "https://openrouter.ai/api", Auth: "bearer", KeyPresent: true, KeyHint: "sk-ope…f3a9"},
 		},
 		Routes:          []RouteInfo{{Match: "claude-*", Provider: "anthropic"}},
 		DefaultProvider: "anthropic",
@@ -206,6 +206,9 @@ func TestAPIProvidersMergesConfigWithUsage(t *testing.T) {
 	}
 	if body.Providers[1].Requests != 0 {
 		t.Errorf("openrouter should have no usage, got %+v", body.Providers[1])
+	}
+	if body.Providers[1].KeyHint != "sk-ope…f3a9" {
+		t.Errorf("openrouter key hint = %q", body.Providers[1].KeyHint)
 	}
 	if !body.Providers[1].KeyPresent {
 		t.Errorf("openrouter key presence was lost")
