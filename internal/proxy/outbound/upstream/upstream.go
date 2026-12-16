@@ -116,8 +116,11 @@ func New(cfg Config, transport http.RoundTripper, logger *slog.Logger) (http.Han
 		handler = openAIChatTranslator(handler, logger)
 	}
 
-	if cfg.Auth != AuthPassthrough && !cfg.KeepClaudeMetadata {
-		handler = claudeMetadataStripper(handler)
+	if cfg.Auth != AuthPassthrough {
+		if !cfg.KeepClaudeMetadata {
+			handler = claudeMetadataStripper(handler)
+		}
+		handler = betaBodyFieldStripper(handler)
 	}
 	if cfg.FlattenMidConversationUpdates {
 		handler = midConversationFlattener(handler)

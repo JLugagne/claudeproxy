@@ -625,6 +625,88 @@ func TestKeepClaudeMetadataOptsOut(t *testing.T) {
 	}
 }
 
+func TestNonPassthroughStripsBetaBodyFields(t *testing.T) {
+	tests := map[string]struct{ body, want string }{
+		"safeguards and context management are removed": {
+			body: `{"model":"m","safeguards":{"action":"shell"},"context_management":{"edits":[]},"messages":[]}`,
+			want: `{"model":"m","messages":[]}`,
+		},
+		"nested occurrences are kept": {
+			body: `{"model":"m","messages":[{"role":"user","content":"safeguards"}]}`,
+			want: `{"model":"m","messages":[{"role":"user","content":"safeguards"}]}`,
+		},
+		"nothing to strip is byte identical": {
+			body: `{"model":"m","messages":[]}`,
+			want: `{"model":"m","messages":[]}`,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			server, requests := newCapturingServer(t)
+			proxy := newProxy(t, upstream.Config{Name: "openrouter", BaseURL: mustURL(t, server.URL), Auth: upstream.AuthBearer, APIKey: "sk-or"})
+			req, err := http.NewRequest(http.MethodPost, proxy.URL+"/v1/messages", strings.NewReader(tt.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Anthropic-Beta", "dangerous-tool-use-2026-09-03")
+			do(t, req)
+
+			got := <-requests
+			if got.header.Get("Anthropic-Beta") != "" {
+				t.Errorf("Anthropic-Beta leaked to upstream: %q", got.header.Get("Anthropic-Beta"))
+			}
+			if tt.body == tt.want {
+				if got.body != tt.want {
+					t.Fatalf("body changed unexpectedly\n got %s\nwant %s", got.body, tt.want)
+				}
+				return
+			}
+			if !jsonEqual(t, got.body, tt.want) {
+				t.Fatalf("upstream body\n got %s\nwant %s", got.body, tt.want)
+			}
+		})
+	}
+}
+
+func TestKeepClaudeMetadataStillStripsBetaBodyFields(t *testing.T) {
+	server, requests := newCapturingServer(t)
+	proxy := newProxy(t, upstream.Config{Name: "openrouter", BaseURL: mustURL(t, server.URL), Auth: upstream.AuthBearer, APIKey: "sk-or", KeepClaudeMetadata: true})
+
+	body := `{"model":"m","metadata":{"user_id":"u"},"safeguards":{"action":"shell"},"messages":[]}`
+	req, err := http.NewRequest(http.MethodPost, proxy.URL+"/v1/messages", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	do(t, req)
+
+	got := (<-requests).body
+	want := `{"model":"m","metadata":{"user_id":"u"},"messages":[]}`
+	if !jsonEqual(t, got, want) {
+		t.Fatalf("upstream body\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestPassthroughKeepsBetaBodyFields(t *testing.T) {
+	server, requests := newCapturingServer(t)
+	proxy := newProxy(t, upstream.Config{Name: "anthropic", BaseURL: mustURL(t, server.URL), Auth: upstream.AuthPassthrough})
+
+	body := `{"model":"m","safeguards":{"action":"shell"},"context_management":{"edits":[]},"messages":[]}`
+	req, err := http.NewRequest(http.MethodPost, proxy.URL+"/v1/messages", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Anthropic-Beta", "dangerous-tool-use-2026-09-03")
+	do(t, req)
+
+	got := <-requests
+	if got.header.Get("Anthropic-Beta") != "dangerous-tool-use-2026-09-03" {
+		t.Errorf("Anthropic-Beta = %q", got.header.Get("Anthropic-Beta"))
+	}
+	if got.body != body {
+		t.Fatalf("passthrough body was modified\n got %s\nwant %s", got.body, body)
+	}
+}
+
 func TestAcceptEncodingIsNeverForwarded(t *testing.T) {
 	for name, cfg := range map[string]func(*url.URL) upstream.Config{
 		"passthrough": func(u *url.URL) upstream.Config {

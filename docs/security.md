@@ -62,7 +62,9 @@ and any header a future Claude Code version adds. The proxy then sets:
 
 In the body, the proxy removes the `metadata` object and the billing
 attribution block Claude Code adds to the system prompt, unless
-`keep_claude_metadata: true`.
+`keep_claude_metadata: true`. It also removes the `safeguards` and
+`context_management` fields, which Claude Code pairs with beta headers a
+third-party provider never receives.
 
 The provider still receives the conversation itself: system prompt, messages,
 tool definitions and tool results, including file contents Claude Code read.

@@ -16,9 +16,16 @@ const messagesPathPrefix = "/v1/messages"
 const attributionPrefix = "x-anthropic-billing-header:"
 
 var (
-	toolAdditionMarker = []byte(`"tool_addition"`)
-	outputConfigMarker = []byte(`"output_config"`)
+	toolAdditionMarker      = []byte(`"tool_addition"`)
+	outputConfigMarker      = []byte(`"output_config"`)
+	safeguardsMarker        = []byte(`"safeguards"`)
+	contextManagementMarker = []byte(`"context_management"`)
 )
+
+// unpairedBetaBodyFields are the top-level body fields Claude Code pairs with
+// beta headers that non-passthrough providers never receive. Forwarding the
+// field without its header can make such a provider reject the request.
+var unpairedBetaBodyFields = []string{"safeguards", "context_management"}
 
 type toolAddition struct {
 	Type string `json:"type"`
@@ -31,6 +38,35 @@ type toolAddition struct {
 
 func midConversationFlattener(next http.Handler) http.Handler {
 	return transformRequestBody(next, flattenMidConversationUpdates)
+}
+
+func betaBodyFieldStripper(next http.Handler) http.Handler {
+	return transformRequestBody(next, stripUnpairedBetaBodyFields)
+}
+
+func stripUnpairedBetaBodyFields(body []byte) ([]byte, bool) {
+	if !bytes.Contains(body, safeguardsMarker) && !bytes.Contains(body, contextManagementMarker) {
+		return nil, false
+	}
+	var req map[string]json.RawMessage
+	if err := json.Unmarshal(body, &req); err != nil {
+		return nil, false
+	}
+	changed := false
+	for _, field := range unpairedBetaBodyFields {
+		if _, ok := req[field]; ok {
+			delete(req, field)
+			changed = true
+		}
+	}
+	if !changed {
+		return nil, false
+	}
+	out, err := json.Marshal(req)
+	if err != nil {
+		return nil, false
+	}
+	return out, true
 }
 
 func flattenMidConversationUpdates(body []byte) ([]byte, bool) {
