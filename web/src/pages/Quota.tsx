@@ -1,5 +1,6 @@
 import type { QuotaResponse, QuotaShare, Range } from '../api'
 import { QuotaChart, QuotaLegend } from '../components/charts'
+import { ProviderQuotaPanels } from '../components/ProviderQuotas'
 import { QuotaMeter } from '../components/QuotaMeters'
 import { Cell, EmptyRow, NoteBar, PageStatus, Panel, PanelHead, Pill, Th } from '../components/ui'
 import { rangeLabel } from '../format'
@@ -69,15 +70,18 @@ export function Quota({ range }: { range: Range }) {
 
   if (!data.current) {
     return (
-      <Panel>
-        <div className="message">
-          <h2 className="panel-title">No quota data in this range</h2>
-          <p className="panel-sub">
-            Quota comes from the anthropic-ratelimit-unified-* headers of Anthropic responses. It appears after the first
-            request routed to Anthropic with a Claude subscription.
-          </p>
-        </div>
-      </Panel>
+      <>
+        <Panel>
+          <div className="message">
+            <h2 className="panel-title">No quota data in this range</h2>
+            <p className="panel-sub">
+              Quota comes from the anthropic-ratelimit-unified-* headers of Anthropic responses. It appears after the
+              first request routed to Anthropic with a Claude subscription.
+            </p>
+          </div>
+        </Panel>
+        <ProviderQuotaPanels />
+      </>
     )
   }
 
@@ -85,6 +89,8 @@ export function Quota({ range }: { range: Range }) {
 
   return (
     <>
+      <ProviderQuotaPanels />
+
       <div className="meter-grid">
         <Panel>
           <QuotaMeter label="5-hour window" window={current.fiveHour} />

@@ -10,8 +10,22 @@ type State<T> = {
   loading: boolean
 }
 
-export function useApi<T>(path: string): State<T> {
+/** pollMs, when set, also refetches silently on that period, for data that
+ *  changes without any proxied request (e.g. provider quotas). */
+export function useApi<T>(path: string, pollMs?: number): State<T> {
   const [state, setState] = useState<State<T>>({ data: null, error: null, loading: true })
+
+  useEffect(() => {
+    if (!pollMs) return
+    const timer = window.setInterval(() => {
+      apiGet<T>(path)
+        .then((data) => setState({ data, error: null, loading: false }))
+        .catch(() => {
+          // keep the current data; a background refresh never surfaces an error
+        })
+    }, pollMs)
+    return () => window.clearInterval(timer)
+  }, [path, pollMs])
 
   useEffect(() => {
     const controller = new AbortController()

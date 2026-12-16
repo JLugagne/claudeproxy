@@ -79,6 +79,12 @@ both windows as progress bars on every page.
 
 Providers other than Anthropic send no such headers, so they add no rows.
 
+Providers with a [`quota`](configuration.md#providers) section are polled in
+the background instead. The sidebar shows one compact line per provider above
+the Claude windows (a usage bar when the provider reports a cap, the remaining
+balance otherwise), and the Quota page details every figure: used, limit,
+remaining, reset time and last refresh. These readings are not stored.
+
 ## JSON API
 
 The console reads read-only JSON under `/dashboard/api/`:
@@ -91,6 +97,7 @@ The console reads read-only JSON under `/dashboard/api/`:
 | `GET /dashboard/api/requests` | The request log (`q`, `status`, `stream`, `limit`) |
 | `GET /dashboard/api/sessions` | Per-session aggregates |
 | `GET /dashboard/api/quota` | Subscription quota: current 5h and weekly windows, utilization series, consumption per project and session |
+| `GET /dashboard/api/provider-quotas` | Latest polled quota of each provider with a `quota` section |
 | `GET /dashboard/api/providers` | Provider usage merged with the configured routes |
 
 `range` is `24h` (default), `7d` or `30d`; chart buckets are hourly for 24h

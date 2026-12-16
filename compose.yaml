@@ -10,6 +10,7 @@ services:
       # or the environment.
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     # Run as the host user so the bind-mounted ./data stays writable and owned
     # by you. Create it first: mkdir -p data
     user: "${CLAUDEPROXY_UID:-1000}:${CLAUDEPROXY_GID:-1000}"

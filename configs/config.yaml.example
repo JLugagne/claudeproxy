@@ -73,6 +73,11 @@ proxy:
     #   auth: bearer
     #   api_key: ${OPENROUTER_API_KEY}
     #   flatten_mid_conversation_updates: true
+    #   # Shows the key's budget and spend in the dashboard. Also available:
+    #   # type: deepseek. refresh defaults to 5m, minimum 1m.
+    #   quota:
+    #     type: openrouter
+    #     refresh: 5m
 
     # Same models on OpenRouter's OpenAI chat-completions endpoint, for models
     # whose Anthropic translation falls short; the translator adds

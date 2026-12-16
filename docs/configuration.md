@@ -84,6 +84,56 @@ Each entry of `proxy.providers` is an upstream API.
 | `drop_headers` | no | Headers to remove before forwarding |
 | `flatten_mid_conversation_updates` | no | Rewrite the mid-conversation system messages Claude Code sends, which non-Claude models reject |
 | `keep_claude_metadata` | no | Keep the body's `metadata` object and billing attribution block for a non-Anthropic provider |
+| `quota` | no | Poll the provider's account quota or balance for the dashboard, see below |
+
+**`quota`**
+
+```yaml
+openrouter:
+  base_url: https://openrouter.ai/api
+  auth: bearer
+  api_key: ${OPENROUTER_API_KEY}
+  quota:
+    type: openrouter
+    refresh: 5m
+```
+
+| Key | Description |
+|---|---|
+| `type` | `openrouter` (`GET /api/v1/key`: budget or key limit, spend today) or `deepseek` (`GET /user/balance`: remaining balance per currency). Empty disables polling |
+| `type` (continued) | `codex`: ChatGPT subscription windows of Codex (5h and weekly, as a percentage), see below |
+| `account_id` | `codex` only: ChatGPT account id, sent as `ChatGPT-Account-Id` (optional, supports `${VAR}`) |
+| `refresh` | Polling period, default `5m`, minimum `1m` |
+| `base_url` | Override of the provider's public API host, defaults to `https://openrouter.ai/api` or `https://api.deepseek.com` |
+
+The provider's `api_key` is used, so `quota` needs one. The dashboard shows
+the figures above the Claude quota in the sidebar and in detail on the Quota
+page. A failed refresh keeps the last reading and flags the error.
+
+**Codex (ChatGPT subscription)**
+
+```yaml
+codex:
+  base_url: https://chatgpt.com/backend-api/codex
+  auth: bearer
+  api_key: ${CODEX_ACCESS_TOKEN}
+  quota:
+    type: codex
+    account_id: ${CODEX_ACCOUNT_ID}
+```
+
+The provider exists only to carry the credentials: no route has to use it. The
+poller calls `GET https://chatgpt.com/backend-api/wham/usage`, an internal,
+undocumented endpoint, so it may change without notice. It needs the OAuth
+access token of your ChatGPT login (`tokens.access_token` and
+`tokens.account_id` in Codex's `auth.json`); claudeproxy never reads that file,
+you export them yourself. The token is short-lived, so refreshes fail with a
+401 once it expires, until you export a new one and restart. The windows are
+labelled from their duration, since which one is "primary" depends on the plan.
+
+OpenCode Go
+is not supported: it has no documented API to read its usage windows with an
+API key.
 
 **`auth`**
 

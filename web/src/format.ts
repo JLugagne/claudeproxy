@@ -73,6 +73,24 @@ export function formatTimeLeft(iso: string | null, now = Date.now()): string {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
 }
 
+/** A provider figure in its own unit: "$12.40", "110.00 CNY", "38 requests". */
+export function formatAmount(value: number | null, unit: string): string {
+  if (value === null) return '—'
+  if (unit === 'USD') return `$${value.toFixed(2)}`
+  if (unit === '%') return `${Math.round(value * 10) / 10}%`
+  if (unit === 'requests') return `${formatCount(Math.round(value))} requests`
+  return `${value.toFixed(2)} ${unit}`
+}
+
+/** How long ago an ISO time was, e.g. "just now" or "5 min ago". */
+export function formatAgo(iso: string | null, now = Date.now()): string {
+  if (!iso) return 'never'
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  return `${Math.floor(minutes / 60)}h ago`
+}
+
 export function rangeLabel(range: Range): string {
   switch (range) {
     case '7d':

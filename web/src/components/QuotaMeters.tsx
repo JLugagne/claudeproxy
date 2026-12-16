@@ -40,9 +40,12 @@ export function QuotaMeters() {
   const current = data?.current ?? null
 
   return (
-    <div className="meters">
-      <QuotaMeter label="5h usage" window={current?.fiveHour ?? null} />
-      <QuotaMeter label="Weekly usage" window={current?.sevenDay ?? null} />
+    <div className="side-card">
+      <span className="side-title">Claude</span>
+      <div className="meters">
+        <QuotaMeter label="5h usage" window={current?.fiveHour ?? null} />
+        <QuotaMeter label="Weekly usage" window={current?.sevenDay ?? null} />
+      </div>
     </div>
   )
 }

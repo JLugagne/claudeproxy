@@ -23,6 +23,11 @@ type ProviderInfo struct {
 	KeyHint    string
 }
 
+// ProviderQuotaSource returns the latest quota state of every polled provider.
+type ProviderQuotaSource interface {
+	Snapshot() []domain.ProviderQuota
+}
+
 // RouteInfo is one configured route.
 type RouteInfo struct {
 	Match    string
@@ -43,6 +48,9 @@ type Config struct {
 	Providers       []ProviderInfo
 	Routes          []RouteInfo
 	DefaultProvider string
+	// ProviderQuotas serves the polled provider quotas. Nil is treated as no
+	// provider being polled.
+	ProviderQuotas ProviderQuotaSource
 	// Now is the clock, overridable in tests.
 	Now func() time.Time
 }
@@ -88,6 +96,8 @@ func (h *handler) serveAPI(w http.ResponseWriter, r *http.Request) {
 		h.events(w, r)
 	case "providers":
 		h.providers(w, r)
+	case "provider-quotas":
+		h.providerQuotas(w)
 	default:
 		writeJSON(w, http.StatusNotFound, errorDTO{Error: "unknown endpoint"})
 	}
@@ -326,6 +336,16 @@ func (h *handler) providers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *handler) providerQuotas(w http.ResponseWriter) {
+	response := providerQuotasResponse{Providers: []providerQuotaDTO{}}
+	if h.cfg.ProviderQuotas != nil {
+		for _, state := range h.cfg.ProviderQuotas.Snapshot() {
+			response.Providers = append(response.Providers, newProviderQuota(state))
+		}
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
 func parseRange(raw string, now time.Time) (domain.MetricsRange, string, error) {
 	var (
 		bucket time.Duration
@@ -554,6 +574,48 @@ type quotaResponse struct {
 	Series   []quotaPointDTO  `json:"series"`
 	Projects []quotaShareDTO  `json:"projects"`
 	Sessions []quotaShareDTO  `json:"sessions"`
+}
+
+type quotaGaugeDTO struct {
+	Label     string     `json:"label"`
+	Unit      string     `json:"unit"`
+	Used      *float64   `json:"used"`
+	Limit     *float64   `json:"limit"`
+	Remaining *float64   `json:"remaining"`
+	Ratio     *float64   `json:"ratio"`
+	ResetsAt  *time.Time `json:"resetsAt"`
+}
+
+type providerQuotaDTO struct {
+	Provider  string          `json:"provider"`
+	Kind      string          `json:"kind"`
+	Gauges    []quotaGaugeDTO `json:"gauges"`
+	FetchedAt *time.Time      `json:"fetchedAt"`
+	Error     string          `json:"error,omitempty"`
+}
+
+type providerQuotasResponse struct {
+	Providers []providerQuotaDTO `json:"providers"`
+}
+
+func newProviderQuota(state domain.ProviderQuota) providerQuotaDTO {
+	dto := providerQuotaDTO{Provider: state.Provider, Kind: state.Kind, Gauges: make([]quotaGaugeDTO, 0, len(state.Gauges)), Error: state.Error}
+	if !state.FetchedAt.IsZero() {
+		fetchedAt := state.FetchedAt
+		dto.FetchedAt = &fetchedAt
+	}
+	for _, gauge := range state.Gauges {
+		g := quotaGaugeDTO{Label: gauge.Label, Unit: gauge.Unit, Used: gauge.Used, Limit: gauge.Limit, Remaining: gauge.Remaining}
+		if ratio, ok := gauge.Ratio(); ok {
+			g.Ratio = &ratio
+		}
+		if !gauge.ResetsAt.IsZero() {
+			resetsAt := gauge.ResetsAt
+			g.ResetsAt = &resetsAt
+		}
+		dto.Gauges = append(dto.Gauges, g)
+	}
+	return dto
 }
 
 func newQuotaWindow(window domain.QuotaWindow) quotaWindowDTO {

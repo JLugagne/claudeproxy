@@ -4,6 +4,7 @@
 package proxy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -33,6 +34,9 @@ type Proxy struct {
 	usage *usage.Store
 	// live is the usage feed hub, nil when metrics are disabled.
 	live *app.UsageHub
+	// stopQuota and quotaDone control the provider quota poller, nil when none runs.
+	stopQuota context.CancelFunc
+	quotaDone chan struct{}
 }
 
 // New wires the proxy from a resolved configuration (see config.Config.Resolve).
@@ -58,6 +62,12 @@ func New(cfg config.Config, metrics config.Metrics, logger *slog.Logger) (*Proxy
 		}
 		upstreams[domain.ProviderName(name)] = handler
 	}
+
+	quotaSources, err := buildQuotaSources(cfg.Providers)
+	if err != nil {
+		return nil, errors.Join(ErrInvalidConfig, err)
+	}
+	quotaPoller := app.NewProviderQuotaPoller(quotaSources, nil)
 
 	recorder := usageuc.Recorder(usageuc.Nop{})
 	var store *usage.Store
@@ -88,6 +98,7 @@ func New(cfg config.Config, metrics config.Metrics, logger *slog.Logger) (*Proxy
 		DefaultProvider: cfg.DefaultProvider,
 		Providers:       providerInfos(cfg.Providers),
 		Routes:          routeInfos(cfg.Routes),
+		ProviderQuotas:  quotaPoller,
 	}
 	if store != nil {
 		consoleCfg.Queries = store
@@ -104,13 +115,23 @@ func New(cfg config.Config, metrics config.Metrics, logger *slog.Logger) (*Proxy
 	if metrics.Enabled() {
 		console = dashboard.NewHandler(consoleCfg)
 	}
-	return &Proxy{
+	p := &Proxy{
 		Handler:   consoleMux{proxy: handler, console: console},
 		Routes:    application,
 		transport: transport,
 		usage:     store,
 		live:      hub,
-	}, nil
+	}
+	if metrics.Enabled() && len(quotaSources) > 0 {
+		ctx, cancel := context.WithCancel(context.Background())
+		p.stopQuota = cancel
+		p.quotaDone = make(chan struct{})
+		go func() {
+			defer close(p.quotaDone)
+			quotaPoller.Run(ctx)
+		}()
+	}
+	return p, nil
 }
 
 // CloseLiveFeeds ends every open dashboard events stream. Call it when the
@@ -122,9 +143,13 @@ func (p *Proxy) CloseLiveFeeds() {
 	}
 }
 
-// Close releases idle upstream connections; in-flight requests are unaffected.
+// Close stops quota polling and releases idle upstream connections; in-flight requests are unaffected.
 func (p *Proxy) Close() {
 	p.CloseLiveFeeds()
+	if p.stopQuota != nil {
+		p.stopQuota()
+		<-p.quotaDone
+	}
 	p.transport.CloseIdleConnections()
 	if p.usage != nil {
 		_ = p.usage.Close()

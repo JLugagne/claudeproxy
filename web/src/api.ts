@@ -181,6 +181,28 @@ export type QuotaResponse = {
   sessions: QuotaShare[]
 }
 
+export type QuotaGauge = {
+  label: string
+  unit: string
+  used: number | null
+  limit: number | null
+  remaining: number | null
+  ratio: number | null
+  resetsAt: string | null
+}
+
+export type ProviderQuota = {
+  provider: string
+  kind: string
+  gauges: QuotaGauge[]
+  fetchedAt: string | null
+  error?: string
+}
+
+export type ProviderQuotasResponse = {
+  providers: ProviderQuota[]
+}
+
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/dashboard/api${path}`, {
     signal,

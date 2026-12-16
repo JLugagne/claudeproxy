@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/JLugagne/claudeproxy/internal/proxy"
 	"github.com/JLugagne/claudeproxy/internal/proxy/config"
@@ -42,6 +43,9 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 		"missing auth":              {Providers: map[string]config.Provider{"x": {BaseURL: "https://x.dev", APIKey: "k"}}},
 		"missing api key":           {Providers: map[string]config.Provider{"x": {BaseURL: "https://x.dev", Auth: "bearer"}}},
 		"bad base url":              {Providers: map[string]config.Provider{"x": {BaseURL: "://", Auth: "passthrough"}}},
+		"unknown quota type":        {Providers: map[string]config.Provider{"x": {BaseURL: "https://x.dev", Auth: "bearer", APIKey: "k", Quota: config.Quota{Type: "nope", Refresh: config.MinQuotaRefresh}}}},
+		"quota without api key":     {Providers: map[string]config.Provider{"x": {BaseURL: "https://x.dev", Auth: "passthrough", Quota: config.Quota{Type: "openrouter", Refresh: config.MinQuotaRefresh}}}},
+		"quota refresh too short":   {Providers: map[string]config.Provider{"x": {BaseURL: "https://x.dev", Auth: "bearer", APIKey: "k", Quota: config.Quota{Type: "openrouter", Refresh: time.Second}}}},
 	}
 	for name, cfg := range tests {
 		t.Run(name, func(t *testing.T) {

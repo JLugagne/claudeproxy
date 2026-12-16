@@ -10,10 +10,17 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // DefaultMaxBodyBytes bounds buffered Messages API bodies (images included).
 const DefaultMaxBodyBytes = 64 << 20
+
+// Quota polling period bounds, so provider APIs are never hammered.
+const (
+	DefaultQuotaRefresh = 5 * time.Minute
+	MinQuotaRefresh     = time.Minute
+)
 
 // ErrUnsetEnv is returned when a value references an undefined environment variable.
 var ErrUnsetEnv = errors.New("environment variable not set")
@@ -46,6 +53,20 @@ type Provider struct {
 	FlattenMidConversationUpdates bool `yaml:"flatten_mid_conversation_updates"`
 	// KeepClaudeMetadata keeps the metadata object and the billing attribution block in requests sent to a provider other than Anthropic. Leave it false so no Claude identifier leaks to a third party.
 	KeepClaudeMetadata bool `yaml:"keep_claude_metadata"`
+	// Quota enables polling of the provider's account quota or balance.
+	Quota Quota `yaml:"quota"`
+}
+
+// Quota configures quota polling for a provider, using the provider's api_key.
+type Quota struct {
+	// Type is the provider kind to poll (openrouter, deepseek). Empty disables polling.
+	Type string `yaml:"type"`
+	// BaseURL overrides the provider's public API host. It supports ${VAR} expansion.
+	BaseURL string `yaml:"base_url"`
+	// AccountID is the ChatGPT account id sent as ChatGPT-Account-Id, for type codex. It supports ${VAR} expansion.
+	AccountID string `yaml:"account_id"`
+	// Refresh is the polling period. It defaults to DefaultQuotaRefresh and must be at least MinQuotaRefresh.
+	Refresh time.Duration `yaml:"refresh"`
 }
 
 // Route matches the requested model with either Match (glob, '*' and '?') or
@@ -83,6 +104,11 @@ func (c Config) Resolve() (Config, error) {
 			headers[k] = expand(v)
 		}
 		p.Headers = headers
+		p.Quota.BaseURL = expand(p.Quota.BaseURL)
+		p.Quota.AccountID = expand(p.Quota.AccountID)
+		if p.Quota.Type != "" && p.Quota.Refresh == 0 {
+			p.Quota.Refresh = DefaultQuotaRefresh
+		}
 		providers[name] = p
 	}
 	c.Providers = providers

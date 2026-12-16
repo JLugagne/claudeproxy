@@ -1,5 +1,6 @@
 import type { Page } from '../router'
 import { NavLink } from './NavLink'
+import { ProviderQuotaMeters } from './ProviderQuotas'
 import { QuotaMeters } from './QuotaMeters'
 
 const analyticsNav: { page: Page; label: string }[] = [
@@ -43,12 +44,15 @@ export function Sidebar({ page }: { page: Page }) {
       </nav>
 
       <div className="sidebar-footer">
+        <ProviderQuotaMeters />
         <QuotaMeters />
-        <div className="status">
-          <span className="dot" aria-hidden="true" />
-          Proxy online
+        <div className="side-card">
+          <div className="status">
+            <span className="dot" aria-hidden="true" />
+            Proxy online
+          </div>
+          <span className="addr">127.0.0.1:8787</span>
         </div>
-        <span className="addr">127.0.0.1:8787</span>
       </div>
     </aside>
   )
